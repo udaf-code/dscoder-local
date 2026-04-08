@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Chat</title>
+</head>
+<body>
+    <h2>Chat</h2>
+
+    <div id="chat"></div>
+
+    <textarea id="input" rows="3" cols="60"></textarea><br>
+    <button onclick="send()">Send</button>
+
+    <script>
+        let messages = [];
+
+        function addMessage(role, text) {
+            const div = document.createElement("div");
+            div.innerHTML = "<b>" + role + ":</b><pre>" + text+ "</pre>";
+            document.getElementById("chat").appendChild(div);
+        }
+
+        async function send() {
+            const input = document.getElementById("input");
+            const text = input.value;
+
+            addMessage("You", text);
+            input.value = "";
+
+            messages.push({role: "user", content: text});
+
+            const responseDiv = document.createElement("div");
+            responseDiv.innerHTML = "<b>AI:</b> ";
+            document.getElementById("chat").appendChild(responseDiv);
+
+            const res = await fetch("http://rockey6:8000/chat-stream", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({messages})
+            });
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+
+            let fullText = "";
+
+            while (true) {
+                const {done, value} = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                fullText += chunk;
+                responseDiv.innerHTML = "<b>AI:</b><pre>" + fullText + "</pre>";
+            }
+
+            messages.push({role: "assistant", content: fullText});
+        }
+    </script>
+</body>
+</html>
+
