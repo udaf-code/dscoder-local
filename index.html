@@ -3,60 +3,129 @@
 <html>
 <head>
     <title>AI Chat</title>
+    <style>
+    
+    #chat {
+        top: 0;
+        max-width: 900px;
+        align-items: center;
+		margin-left: auto;
+		margin-right: auto;
+        height: calc(100vh - 200px); /* Высота чата = высоте экрана - высоте области ввода */
+        overflow-y: scroll;
+    }
+
+    #chat pre {
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
+
+    #chat div {
+		
+        border: 1px solid #ccc;
+        padding: 8px;
+        margin: 5px 0;
+        border-radius: 6px;
+    }
+    #input_area {
+        
+        position: fixed; /* Фиксированное положение */
+        bottom: 0; /* Фиксированный нижний край */
+        width: 100%; /* Ширина равна ширине экрана */
+    }
+    #chat-area {
+        height: calc(100vh - 50px); /* Высота чата = высоте экрана - высоте области ввода */
+        overflow-y: scroll; /* Добавить полосу прокрутки для чата */
+    }
+	
+	textarea {
+		display: block;
+		margin: 0 auto;
+	}
+	button {
+		display: block;
+		margin: 0 auto;
+	}
+	h2 {
+		text-align: center;
+	}
+</style>
 </head>
 <body>
     <h2>Chat</h2>
 
     <div id="chat"></div>
+    <div id="input_area">
+        <textarea id="input" rows="3" cols="60"></textarea><br>
+        <button onclick="send()">Send</button>
+        <button onclick="stop()">Stop</button>
+    </div>
+    
 
-    <textarea id="input" rows="3" cols="60"></textarea><br>
-    <button onclick="send()">Send</button>
+        <script>
+            let messages = [];
 
-    <script>
-        let messages = [];
-
-        function addMessage(role, text) {
-            const div = document.createElement("div");
-            div.innerHTML = "<b>" + role + ":</b><pre>" + text+ "</pre>";
-            document.getElementById("chat").appendChild(div);
-        }
-
-        async function send() {
-            const input = document.getElementById("input");
-            const text = input.value;
-
-            addMessage("You", text);
-            input.value = "";
-
-            messages.push({role: "user", content: text});
-
-            const responseDiv = document.createElement("div");
-            responseDiv.innerHTML = "<b>AI:</b> ";
-            document.getElementById("chat").appendChild(responseDiv);
-
-            const res = await fetch("http://rockey6:8000/chat-stream", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({messages})
-            });
-
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-
-            let fullText = "";
-
-            while (true) {
-                const {done, value} = await reader.read();
-                if (done) break;
-
-                const chunk = decoder.decode(value);
-                fullText += chunk;
-                responseDiv.innerHTML = "<b>AI:</b><pre>" + fullText + "</pre>";
+            function addMessage(role, text) {
+                const div = document.createElement("div");
+                div.innerHTML = "<b>" + role + ":</b><pre>" + text+ "</pre>";
+                document.getElementById("chat").appendChild(div);
             }
+            function getApiUrl() {
+                const platform = navigator.platform.toLowerCase();
 
-            messages.push({role: "assistant", content: fullText});
-        }
-    </script>
+                    if (platform.includes("mac")) {
+                        return "http://rockey6.local:8000/chat-stream";
+                    } else if (platform.includes("win")) {
+                        return "http://rockey6:8000/chat-stream";
+                    } else {
+                        // запасной вариант
+                        return "http://rockey6:8000/chat-stream";
+                    }
+                }
+
+                async function send() {
+                    const input = document.getElementById("input");
+                    const text = input.value;
+
+                    addMessage("You", text);
+                    input.value = "";
+
+                    messages.push({role: "user", content: text});
+
+                    const responseDiv = document.createElement("div");
+                    responseDiv.innerHTML = "<b>AI:</b> ";
+                    document.getElementById("chat").appendChild(responseDiv);
+
+                    const res = await fetch(getApiUrl(), {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({messages})
+                    });
+
+                    const reader = res.body.getReader();
+                    const decoder = new TextDecoder();
+
+                    let fullText = "";
+
+                    while (true) {
+                        const {done, value} = await reader.read();
+                        if (done) break;
+
+                        const chunk = decoder.decode(value);
+                        fullText += chunk;
+                        responseDiv.innerHTML = "<b>AI:</b><pre>" + fullText + "</pre>";
+                    }
+
+                    messages.push({role: "assistant", content: fullText});
+                }
+
+                async function stop() {
+                    // отправить запрос на http://rockey6:8000/chat-stop
+                    fetch('http://rockey6:8000/chat-stop');
+                }
+            </script>
+    
 </body>
 </html>
 
